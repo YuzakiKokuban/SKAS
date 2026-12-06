@@ -2,7 +2,7 @@ name: SKAS Auto Sign
 
 on:
   schedule:
-    - cron: '0 1 * * *'
+    - cron: '0 1 * * *' # 09:00 Asia/Shanghai, once per day
   workflow_dispatch:
 
 jobs:
@@ -20,15 +20,9 @@ jobs:
         with:
           cache-all-crates: true
 
-      - name: Install token helper dependencies
-        run: |
-          python3 -m venv "$RUNNER_TEMP/skas"
-          "$RUNNER_TEMP/skas/bin/python" -m pip install cryptography==50.0.2
-
       - name: Run Sign
         env:
-          SKYLAND_TOKEN: ${{ secrets.SKYLAND_TOKEN }}
-          SKYLAND_TOKEN_KEY: ${{ secrets.SKYLAND_TOKEN_KEY }}
+          MIYOUSHE_COOKIE: ${{ secrets.MIYOUSHE_COOKIE }}
+          MIYOUSHE_GAMES: starrail,planet
           WEBHOOK_URL: ${{ secrets.WEBHOOK_URL }}
-          ENABLE_GAMES: arknights,endfield
-        run: '"$RUNNER_TEMP/skas/bin/python" scripts/skyland_token.py run'
+        run: cargo run --release --locked

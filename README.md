@@ -24,6 +24,20 @@ SKAS 是一个针对森空岛（Skyland）平台的轻量级自动化签到工�
 | `SKYLAND_TOKEN` | String | (无) | **[敏感]** 用户认证 Token。多个账号使用英文逗号 `,` 分隔。 |
 | `ENABLE_GAMES` | String | `arknights,endfield` | 指定要签到的游戏 `appCode`，以逗号分隔。 |
 | `WEBHOOK_URL` | String | (无) | 可选。签到结果推送地址。 |
+| `MIYOUSHE_COOKIE` | String | (无) | **[敏感]** 米游社账号凭据，多账号用换行或 `#` 分隔。 |
+| `MIYOUSHE_GAMES` | String | `starrail,planet` | 米游社游戏：`genshin`、`starrail`、`zzz`、`planet`。 |
+
+### 米游社签到
+
+仅配置 `MIYOUSHE_COOKIE` 即可独立运行米游社签到。默认仅签到国服星穹铁道和星布谷地。
+凭据包含 V2 `stoken`、`mid` 和账号 UID（`stuid` 或 `ltuid`）时，程序先通过通行证
+`/account/ma-cn-session/app/exchange` 换取 LToken（类型 2）和 CookieToken（类型 4），
+补齐新旧 Cookie 字段，再查询签到状态并签到。`x-rpc-device_id` 和
+`x-rpc-device_fp` 如有提供会随请求使用。换出的凭据仅在内存中使用，不写入文件或日志。
+
+没有 V2 SToken 时，程序直接使用提供的 Cookie；换票失败时保留原 Cookie 并继续验证，
+日志分别报告换票错误和签到结果。出现验证码时需在米游社手动验证。
+当前米游社工作流读取 Actions Secret `MIYOUSHE_COOKIE`，每天北京时间 09:00 执行一次。
 
 ## 本地运行
 

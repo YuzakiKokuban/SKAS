@@ -2,6 +2,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 mod client;
+mod miyoushe;
+mod miyoushe_auth;
 mod notifier;
 mod security;
 mod utils;
@@ -10,6 +12,7 @@ use std::env;
 use std::process;
 
 use client::SkylandClient;
+use miyoushe::{MiyousheClient, parse_cookies, parse_games};
 use notifier::send_webhook;
 use reqwest::blocking::Client as HttpClient;
 use utils::mask_token;
@@ -23,12 +26,11 @@ fn main() {
         .map(ToString::to_string)
         .collect::<Vec<_>>();
 
-    if tokens.is_empty() {
-        eprintln!("No tokens found in SKYLAND_TOKEN");
-        process::exit(1);
-    }
-
     if env::args().nth(1).as_deref() == Some("--validate-token") {
+        if tokens.is_empty() {
+            eprintln!("No tokens found in SKYLAND_TOKEN");
+            process::exit(1);
+        }
         for (index, token) in tokens.into_iter().enumerate() {
             if SkylandClient::new(token)
                 .and_then(|mut client| client.login())
@@ -40,6 +42,24 @@ fn main() {
         }
         return;
     }
+
+    let cookies = parse_cookies(&env::var("MIYOUSHE_COOKIE").unwrap_or_default());
+    if tokens.is_empty() && cookies.is_empty() {
+        eprintln!("Set SKYLAND_TOKEN or MIYOUSHE_COOKIE to enable sign-in.");
+        process::exit(1);
+    }
+    let miyoushe_games = if cookies.is_empty() {
+        Vec::new()
+    } else {
+        match parse_games(&env::var("MIYOUSHE_GAMES").unwrap_or_else(|_| "starrail,planet".into()))
+        {
+            Ok(games) => games,
+            Err(error) => {
+                eprintln!("Miyoushe configuration error: {error}");
+                process::exit(1);
+            }
+        }
+    };
 
     let enable_games = env::var("ENABLE_GAMES")
         .unwrap_or_else(|_| "arknights,endfield".to_string())
@@ -78,6 +98,19 @@ fn main() {
                 println!("{log}");
                 all_logs.push(log);
             }
+        }
+    }
+
+    for (index, cookie) in cookies.iter().enumerate() {
+        let (success, logs) = match MiyousheClient::new(cookie) {
+            Ok(mut client) => client.run_sign(&miyoushe_games),
+            Err(error) => (false, vec![format!("Init Error: {error}")]),
+        };
+        global_success &= success;
+        for log in logs {
+            let log = format!("[MIYOUSHE Account {}] {log}", index + 1);
+            println!("{log}");
+            all_logs.push(log);
         }
     }
 
