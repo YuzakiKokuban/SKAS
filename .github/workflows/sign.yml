@@ -4,10 +4,22 @@ on:
   schedule:
     - cron: '0 1 * * *' # 09:00 Asia/Shanghai, once per day
   workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/sign.yml'
+
+permissions:
+  contents: read
 
 jobs:
   sign:
+    name: Sign ${{ matrix.platform }}
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        platform: [skyland, miyoushe]
     steps:
       - name: Checkout
         uses: actions/checkout@v7
@@ -20,9 +32,35 @@ jobs:
         with:
           cache-all-crates: true
 
-      - name: Run Sign
+      - name: Install Skyland token helper dependencies
+        if: matrix.platform == 'skyland'
+        run: |
+          python3 -m venv "$RUNNER_TEMP/skas"
+          "$RUNNER_TEMP/skas/bin/python" -m pip install 'cryptography>=46,<51'
+
+      - name: Run Skyland Sign
+        if: matrix.platform == 'skyland'
+        env:
+          SKYLAND_TOKEN: ${{ secrets.SKYLAND_TOKEN }}
+          SKYLAND_TOKEN_KEY: ${{ secrets.SKYLAND_TOKEN_KEY }}
+          ENABLE_GAMES: arknights,endfield
+          WEBHOOK_URL: ${{ secrets.WEBHOOK_URL }}
+        run: |
+          if [ -z "$SKYLAND_TOKEN" ] && [ -z "$SKYLAND_TOKEN_KEY" ]; then
+            echo "::error::Configure SKYLAND_TOKEN or SKYLAND_TOKEN_KEY to enable Skyland sign-in."
+            exit 1
+          fi
+          "$RUNNER_TEMP/skas/bin/python" scripts/skyland_token.py run
+
+      - name: Run Miyoushe Sign
+        if: matrix.platform == 'miyoushe'
         env:
           MIYOUSHE_COOKIE: ${{ secrets.MIYOUSHE_COOKIE }}
           MIYOUSHE_GAMES: starrail,planet
           WEBHOOK_URL: ${{ secrets.WEBHOOK_URL }}
-        run: cargo run --release --locked
+        run: |
+          if [ -z "$MIYOUSHE_COOKIE" ]; then
+            echo "::error::Configure MIYOUSHE_COOKIE to enable Miyoushe sign-in."
+            exit 1
+          fi
+          cargo run --release --locked
